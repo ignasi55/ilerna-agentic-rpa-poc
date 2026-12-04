@@ -56,15 +56,12 @@ def _public_sheet(sheet_id: str, name: str) -> list[dict]:
     return [{k: v for k, v in row.items() if k} for row in csv.DictReader(io.StringIO(r.content.decode("utf-8")))]
 
 
-def load_knowledge(s: Settings, google=None, coda: Coda | None = None) -> Knowledge:
-    if google:
-        manual = google.export_doc_text(s.rag_doc_id)
-        examples = google.sheet_records(s.rag_sheet_id, "Ejemplos de Campañas")
-        master = google.sheet_records(s.rag_sheet_id, "Maestro CC")
-    else:  # sin OAuth: exportación pública de los mismos documentos (compartidos por enlace)
-        manual = _public_doc_text(s.rag_doc_id)
-        examples = _public_sheet(s.rag_sheet_id, "Ejemplos de Campañas")
-        master = _public_sheet(s.rag_sheet_id, "Maestro CC")
+def load_knowledge(s: Settings, coda: Coda | None = None) -> Knowledge:
+    # El manual y las tablas están compartidos por enlace: se leen en vivo por su exportación
+    # pública, así el agente no necesita ningún permiso sobre el Drive de Ilerna.
+    manual = _public_doc_text(s.rag_doc_id)
+    examples = _public_sheet(s.rag_sheet_id, "Ejemplos de Campañas")
+    master = _public_sheet(s.rag_sheet_id, "Maestro CC")
     ccs = {r["CC_CODE"].strip(): r.get("CC_NAME", "").strip() for r in master if r.get("CC_CODE", "").strip()}
     if coda:  # el maestro oficial de destino es la tabla Cost Centers de Coda (la usa el lookup)
         coda_ccs = coda.cost_centers()
@@ -87,7 +84,7 @@ def run(s: Settings, opts: RunOptions, google=None) -> RunResult:
     log.info("=== %s · inicio %s ===", job_id, start.isoformat(timespec="seconds"))
 
     coda = Coda(s.coda_token, s.coda_doc_id, s.coda_invoice_table, s.coda_detail_table, s.coda_joblog_table)
-    kb = load_knowledge(s, google, coda)
+    kb = load_knowledge(s, coda)
 
     # 1. Recepción: facturas nuevas en Inbox
     if opts.local_inbox:

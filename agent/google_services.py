@@ -17,9 +17,11 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaIoBaseDownload, MediaIoBaseUpload
 
+# Mínimo privilegio: drive.file solo da acceso a los archivos y carpetas que esta app ha
+# creado (la carpeta del piloto), y gmail.send solo permite enviar, no leer el correo.
+# La Knowledge Base de Ilerna se lee por su enlace público, sin permisos sobre el Drive.
 SCOPES = [
-    "https://www.googleapis.com/auth/drive",
-    "https://www.googleapis.com/auth/spreadsheets.readonly",
+    "https://www.googleapis.com/auth/drive.file",
     "https://www.googleapis.com/auth/gmail.send",
 ]
 FOLDER_MIME = "application/vnd.google-apps.folder"
@@ -46,7 +48,6 @@ def get_credentials(client_file: Path, token_file: Path) -> Credentials:
 class Google:
     def __init__(self, creds: Credentials):
         self.drive = build("drive", "v3", credentials=creds, cache_discovery=False)
-        self.sheets = build("sheets", "v4", credentials=creds, cache_discovery=False)
         self.gmail = build("gmail", "v1", credentials=creds, cache_discovery=False)
 
     # ---------- Drive ----------
@@ -80,10 +81,6 @@ class Google:
                                       fields="id,webViewLink", supportsAllDrives=True).execute()
         return f["webViewLink"]
 
-    def export_doc_text(self, doc_id: str) -> str:
-        data = self.drive.files().export(fileId=doc_id, mimeType="text/plain").execute()
-        return data.decode("utf-8") if isinstance(data, bytes) else str(data)
-
     def find_or_create_folder(self, name: str, parent: str = "root") -> str:
         q = f"name='{name}' and mimeType='{FOLDER_MIME}' and '{parent}' in parents and trashed=false"
         found = self.drive.files().list(q=q, fields="files(id)").execute().get("files", [])
@@ -92,21 +89,11 @@ class Google:
         return self.drive.files().create(body={"name": name, "mimeType": FOLDER_MIME, "parents": [parent]},
                                          fields="id").execute()["id"]
 
-    def copy_file(self, file_id: str, name: str, parent: str) -> str:
-        return self.drive.files().copy(fileId=file_id, body={"name": name, "parents": [parent]},
-                                       fields="id", supportsAllDrives=True).execute()["id"]
+    def rename(self, file_id: str, new_name: str) -> None:
+        self.drive.files().update(fileId=file_id, body={"name": new_name}).execute()
 
     def folder_link(self, folder_id: str) -> str:
         return f"https://drive.google.com/drive/folders/{folder_id}"
-
-    # ---------- Sheets ----------
-    def sheet_records(self, sheet_id: str, sheet_name: str) -> list[dict]:
-        values = self.sheets.spreadsheets().values().get(spreadsheetId=sheet_id, range=f"'{sheet_name}'").execute()
-        rows = values.get("values", [])
-        if not rows:
-            return []
-        header = rows[0]
-        return [{h: (r[i] if i < len(r) else "") for i, h in enumerate(header) if h} for r in rows[1:] if any(r)]
 
     # ---------- Gmail ----------
     def send_email(self, to: str, subject: str, html: str, attachment: tuple[str, bytes] | None = None,
