@@ -16,3 +16,7 @@ __pycache__/
 dist/
 *.log
 .DS_Store
+
+# Salidas locales del agente
+out/
+logs/
