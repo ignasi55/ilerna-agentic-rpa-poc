@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ilerna-agentic-rpa",
+  "account_id": "4ea0d5bee4d031505c57765fe310db5e",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "observability": { "enabled": true },
+  "vars": {
+    "ANTHROPIC_MODEL": "claude-opus-5-5",
+    "RAG_DOC_ID": "1gry0wpeU9Gb1nuIbyfUc6GL3dg7_LzA5flBINys0cnc",
+    "RAG_SHEET_ID": "16SgIDkzdipXTnvrK3qMXD0pQlYy_4kIzF-yBvMhYEUo"
+  }
+  // Secreto: ANTHROPIC_API_KEY (wrangler secret put ANTHROPIC_API_KEY; en local, .dev.vars)
+}

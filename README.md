@@ -16,6 +16,28 @@ Drive /Inbox ──► 1. Recepción ──► 2. Extracción ──► 3. RAG (
                                                  + enlace Coda)                    Job Log)
 ```
 
+## Demo web: **https://ilerna-agentic-rpa.igna5bcn.workers.dev**
+
+Para probarlo sin instalar nada: arrastra una o varias facturas en PDF, o pulsa
+*«Analizar las 5 del piloto»*. Se ven en directo los pasos de cada factura (extraer, reglas,
+Claude, score) y el resultado: las comprobaciones de la factura, el Centro de Coste de cada
+línea con su semáforo y el motivo para Finanzas, los controles entre facturas y un informe
+descargable.
+
+La web es un Cloudflare Worker (`web/`) con la **misma lógica** que el agente en TypeScript:
+el mismo parser, las mismas reglas, el mismo prompt y esquema para Claude, el mismo score y los
+mismos controles. **Solo analiza**: no escribe en Coda ni toca Drive, para que nadie pueda
+ensuciar las tablas desde una página pública. Registrar, mover y notificar es trabajo del
+agente principal (`run_agent.py`).
+
+```bash
+cd web && npm install
+echo "ANTHROPIC_API_KEY=..." > .dev.vars    # local
+npm run dev                                 # http://localhost:8787
+npx wrangler secret put ANTHROPIC_API_KEY   # producción
+npm run deploy
+```
+
 ## Resultado de la ejecución de demostración
 
 `JOB-20261204-213321` · 5 facturas · 55 líneas · **16 verdes · 38 amarillas · 1 roja** ·

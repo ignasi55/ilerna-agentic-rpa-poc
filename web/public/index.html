@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic RPA · Facturas Google Ads → Centros de Coste</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #fff; --ink: #0f1b2d; --muted: #5b6b82; --line: #e3e8f0;
+    --brand: #1f4fd8; --brand-soft: #e8efff; --green: #15803d; --green-bg: #e3f6ea;
+    --yellow: #a15c00; --yellow-bg: #fff3d6; --red: #b42318; --red-bg: #fde7e5;
+    --radius: 14px; --shadow: 0 1px 2px rgba(15,27,45,.06), 0 6px 24px rgba(15,27,45,.06);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: var(--ink); color: #fff; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: .2px; }
+  .logo-mark { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg,#4f7cff,#1f4fd8); display: grid; place-items: center; font-size: 15px; }
+  header a { color: #c9d6ff; text-decoration: none; font-size: 14px; }
+  header a:hover { color: #fff; }
+  .hero { padding: 40px 0 8px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -.3px; }
+  .lead { color: var(--muted); max-width: 760px; margin: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+  .flow span { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--muted); }
+  .flow b { color: var(--ink); font-weight: 600; }
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; margin: 20px 0; }
+  .grid2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+  .drop { display: block; border: 2px dashed #b9c6dd; border-radius: 12px; padding: 30px 18px; text-align: center; cursor: pointer; transition: .15s; background: #fafbfe; }
+  .drop.over { border-color: var(--brand); background: var(--brand-soft); }
+  .drop strong { display: block; font-size: 16px; margin-bottom: 4px; }
+  .drop small { color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; user-select: none; }
+  .chip.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+  .chip .x { margin-left: 6px; opacity: .6; }
+  h2 { font-size: 17px; margin: 0 0 6px; }
+  .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 12px; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 11px 18px; cursor: pointer; font-weight: 600; }
+  .primary { background: var(--brand); color: #fff; }
+  .primary:hover { background: #173fb3; }
+  .primary:disabled { background: #9db0e6; cursor: default; }
+  .ghost { background: #eef2f8; color: var(--ink); }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
+  .note { font-size: 12.5px; color: var(--muted); }
+  .kb { font-size: 13px; color: var(--muted); }
+  .kb b { color: var(--ink); }
+  /* progreso */
+  .runs { display: grid; gap: 8px; }
+  .run { display: grid; grid-template-columns: 210px 1fr; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .run .name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .steps { display: flex; gap: 6px; flex-wrap: wrap; }
+  .step { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: #eef2f8; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .step.running { background: var(--brand-soft); color: var(--brand); }
+  .step.running::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+  .step.done { background: var(--green-bg); color: var(--green); }
+  .step.done::before { content: "✓"; font-weight: 700; }
+  .step.fail { background: var(--red-bg); color: var(--red); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  /* resumen */
+  .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  @media (max-width: 860px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
+  .kpi { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .kpi .v { font-size: 24px; font-weight: 700; letter-spacing: -.5px; }
+  .kpi .l { font-size: 12.5px; color: var(--muted); }
+  .kpi.g { background: var(--green-bg); border-color: transparent; } .kpi.g .v { color: var(--green); }
+  .kpi.y { background: var(--yellow-bg); border-color: transparent; } .kpi.y .v { color: var(--yellow); }
+  .kpi.r { background: var(--red-bg); border-color: transparent; } .kpi.r .v { color: var(--red); }
+  .alert { border-left: 4px solid var(--yellow); background: var(--yellow-bg); border-radius: 8px; padding: 10px 14px; margin-top: 14px; font-size: 14px; }
+  .alert ul { margin: 6px 0 0; padding-left: 18px; }
+  /* factura */
+  .inv-head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+  .inv-title { font-size: 18px; font-weight: 700; }
+  .meta { color: var(--muted); font-size: 13.5px; }
+  .ring { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 18px; flex: none; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 10px; }
+  .b-Processed { background: var(--green-bg); color: var(--green); }
+  .b-Warning { background: var(--yellow-bg); color: var(--yellow); }
+  .b-Error { background: var(--red-bg); color: var(--red); }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+  .check { font-size: 12.5px; border-radius: 6px; padding: 3px 8px; background: var(--green-bg); color: var(--green); }
+  .check.ko { background: var(--red-bg); color: var(--red); }
+  .tools { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 6px; gap: 12px; flex-wrap: wrap; }
+  .tools label { font-size: 13px; color: var(--muted); cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); font-weight: 600; padding: 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.camp { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; word-break: break-all; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .d-green { background: #22a35a; } .d-yellow { background: #e9a100; } .d-red { background: #d93a2b; }
+  .cc { font-weight: 600; } .ccname { color: var(--muted); font-size: 12px; }
+  .why { color: #33435a; font-size: 13px; }
+  .why small { display: block; color: var(--muted); margin-top: 3px; }
+  .bar { height: 6px; background: #edf1f7; border-radius: 99px; overflow: hidden; margin-top: 4px; width: 70px; }
+  .bar i { display: block; height: 100%; }
+  tr.hidden { display: none; }
+  .err { color: var(--red); font-size: 14px; }
+  footer { color: var(--muted); font-size: 13px; padding: 10px 0 40px; }
+  footer a { color: var(--brand); }
+  .hidden { display: none !important; }
+  @media print {
+    header, #upload, .actions, .tools label, #progress, footer .noprint { display: none !important; }
+    body { background: #fff; }
+    .card { box-shadow: none; border: 1px solid var(--line); break-inside: avoid-page; }
+    tr.hidden { display: table-row !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="logo"><div class="logo-mark">⚙</div> Agentic RPA · Facturas Google Ads</div>
+    <a href="https://github.com/ignasi55/ilerna-agentic-rpa-poc" target="_blank" rel="noopener">Código en GitHub ↗</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>De la factura de Google Ads al Centro de Coste, con revisión humana donde hace falta</h1>
+    <p class="lead">Sube una o varias facturas en PDF. El agente las lee, comprueba que los importes cuadran,
+      razona cada campaña con el Manual de Directrices de Finanzas y asigna su Centro de Coste con una nota de
+      calidad. Lo que no es seguro queda marcado para revisión, con el motivo.</p>
+    <div class="flow">
+      <span><b>1</b> Extraer del PDF</span><span><b>2</b> Reglas del Campaign Framework</span>
+      <span><b>3</b> Claude + Knowledge Base</span><span><b>4</b> Score y semáforo</span>
+      <span><b>5</b> Controles entre facturas</span>
+    </div>
+  </section>
+
+  <section class="card" id="upload">
+    <div class="grid2">
+      <div>
+        <h2>Tus facturas</h2>
+        <p class="sub">PDF de Google Ads, hasta 10 a la vez.</p>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept="application/pdf" multiple hidden>
+          <strong>Arrastra aquí tus facturas</strong>
+          <small>o haz clic para elegir archivos</small>
+        </label>
+        <div class="chips" id="files"></div>
+      </div>
+      <div>
+        <h2>Facturas del piloto</h2>
+        <p class="sub">Las 5 facturas dummy de la prueba. Marca las que quieras analizar.</p>
+        <div class="chips" id="samples"></div>
+        <p class="kb" id="kbinfo" style="margin-top:16px">La Knowledge Base (manual, equivalencias y maestro de Centros de Coste) se lee en vivo de los documentos de Finanzas en cada análisis.</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="go" disabled>Analizar</button>
+      <button class="ghost" id="all">Analizar las 5 del piloto</button>
+      <span class="note">Esta demo solo analiza: no escribe en Coda ni mueve archivos (eso lo hace el agente principal).</span>
+    </div>
+  </section>
+
+  <section class="card hidden" id="progress">
+    <h2>Procesando <span id="jobid" class="note"></span></h2>
+    <p class="sub" id="kbline">Leyendo la Knowledge Base…</p>
+    <div class="runs" id="runs"></div>
+  </section>
+
+  <section class="card hidden" id="summary">
+    <div class="tools" style="margin-top:0">
+      <div><h2 style="margin:0">Resumen del análisis</h2><p class="sub" id="sumline" style="margin:2px 0 0"></p></div>
+      <button class="ghost" onclick="window.print()">Descargar informe (PDF)</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div id="batchwarn"></div>
+  </section>
+
+  <div id="invoices"></div>
+</main>
+
+<footer class="wrap">
+  <p>Prueba de concepto para ILERNA · Extracción determinista + Claude (<code>claude-opus-5-5</code>) sobre la Knowledge Base de Finanzas ·
+    <span class="noprint"><a href="https://github.com/ignasi55/ilerna-agentic-rpa-poc#score-de-calidad-y-human-in-the-loop" target="_blank" rel="noopener">Cómo se calcula el score</a></span></p>
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const eur = (n) => n == null ? "—" : n.toLocaleString("es-ES", { style: "currency", currency: "EUR" });
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const STEPS = [["extract", "Extraer PDF"], ["rules", "Reglas"], ["claude", "Claude razona"], ["score", "Score"]];
+const CHECKS = {
+  is_google_ads: "Factura de Google Ads", issuer_is_google_ireland: "Emisor Google Ireland Limited",
+  lines_sum_equals_net: "Suma de líneas = neto", net_plus_tax_equals_total: "Neto + tasa = total",
+  tax_matches_declared_rate: "Tasa = % declarado", has_lines: "Desglose de campañas", currency_consistent: "Moneda coherente",
+};
+const LIGHT = { green: "Verde", yellow: "Revisión", red: "Error" };
+const COLOR = { green: "#22a35a", yellow: "#e9a100", red: "#d93a2b" };
+let picked = [], samples = new Set(), costCenters = {}, busy = false;
+
+fetch("/api/samples").then((r) => r.json()).then((list) => {
+  $("#samples").innerHTML = list.map((n) => `<span class="chip" data-s="${esc(n)}">${esc(n.replace("factura_GADS_", "Factura ").replace(".pdf", ""))}</span>`).join("");
+  document.querySelectorAll("#samples .chip").forEach((c) => c.onclick = () => {
+    c.classList.toggle("on"); c.classList.contains("on") ? samples.add(c.dataset.s) : samples.delete(c.dataset.s); refresh();
+  });
+});
+
+function refresh() {
+  $("#files").innerHTML = picked.map((f, k) => `<span class="chip on">${esc(f.name)}<span class="x" data-k="${k}">✕</span></span>`).join("");
+  document.querySelectorAll("#files .x").forEach((x) => x.onclick = (e) => { e.preventDefault(); picked.splice(+x.dataset.k, 1); refresh(); });
+  $("#go").disabled = busy || (!picked.length && !samples.size);
+  $("#go").textContent = busy ? "Analizando…" : `Analizar${picked.length + samples.size ? ` (${picked.length + samples.size})` : ""}`;
+  $("#all").disabled = busy;
+}
+const add = (files) => { for (const f of files) if (f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")) picked.push(f); refresh(); };
+$("#file").onchange = (e) => { add(e.target.files); e.target.value = ""; };
+const drop = $("#drop");
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => add(e.dataTransfer.files));
+$("#go").onclick = () => run([...picked], [...samples]);
+$("#all").onclick = () => {
+  document.querySelectorAll("#samples .chip").forEach((c) => { c.classList.add("on"); samples.add(c.dataset.s); });
+  run([...picked], [...samples]);
+};
+
+async function run(files, sampleNames) {
+  busy = true; refresh();
+  $("#progress").classList.remove("hidden"); $("#summary").classList.add("hidden");
+  $("#invoices").innerHTML = ""; $("#runs").innerHTML = ""; $("#jobid").textContent = ""; $("#kbline").textContent = "Leyendo la Knowledge Base…";
+  $("#progress").scrollIntoView({ behavior: "smooth", block: "start" });
+  const fd = new FormData();
+  sampleNames.forEach((s) => fd.append("sample", s));
+  files.forEach((f) => fd.append("file", f));
+  try {
+    const res = await fetch("/api/analyze", { method: "POST", body: fd });
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl; while ((nl = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, nl); buf = buf.slice(nl + 1); if (line.trim()) handle(JSON.parse(line)); }
+    }
+  } catch (e) { $("#runs").insertAdjacentHTML("beforeend", `<p class="err">Error de conexión: ${esc(e.message)}</p>`); }
+  busy = false; picked = []; refresh();
+}
+
+function handle(ev) {
+  if (ev.type === "start") {
+    $("#jobid").textContent = "· " + ev.jobId;
+    $("#runs").innerHTML = ev.names.map((n, i) => `<div class="run" id="run${i}"><div class="name">${esc(n)}</div><div class="steps">${
+      STEPS.map(([k, l]) => `<span class="step" data-k="${k}">${l}</span>`).join("")}</div></div>`).join("");
+  } else if (ev.type === "kb") {
+    costCenters = ev.costCenters;
+    $("#kbline").innerHTML = `Knowledge Base leída en vivo: manual (${ev.manualChars.toLocaleString("es-ES")} caracteres), <b>${ev.examples}</b> ejemplos de campaña, <b>${ev.aliases}</b> alias y <b>${Object.keys(ev.costCenters).length}</b> Centros de Coste.`;
+  } else if (ev.type === "step") {
+    const el = document.querySelector(`#run${ev.i} [data-k="${ev.step}"]`);
+    if (el) { el.className = "step " + ev.state; if (ev.detail && ev.state === "done") el.title = ev.detail; }
+    if (ev.step === "claude" && ev.state === "done") document.querySelector(`#run${ev.i} [data-k="score"]`).className = "step running";
+  } else if (ev.type === "invoice") {
+    renderInvoice(ev.i, ev.data);
+  } else if (ev.type === "invoice_error") {
+    document.querySelectorAll(`#run${ev.i} .step.running, #run${ev.i} .step:not(.done)`).forEach((s) => s.className = "step fail");
+    document.querySelector(`#run${ev.i}`).insertAdjacentHTML("beforeend", `<div class="err" style="grid-column:2">${esc(ev.message)}</div>`);
+  } else if (ev.type === "batch") {
+    renderSummary(ev);
+  } else if (ev.type === "fatal" || ev.type === "warning") {
+    $("#runs").insertAdjacentHTML("beforeend", `<p class="err">${esc(ev.message)}</p>`);
+  }
+}
+
+function renderSummary(b) {
+  $("#summary").classList.remove("hidden");
+  const lines = b.green + b.yellow + b.red;
+  $("#sumline").textContent = `${b.jobId} · ${b.status === "Completed" ? "Completado" : b.status === "Errored" ? "Con errores" : "Requiere revisión"} · ${new Date(b.endedAt).toLocaleString("es-ES")}`;
+  $("#kpis").innerHTML = [
+    ["Facturas", b.invoices, ""], ["Líneas", lines, ""], ["Verdes", b.green, "g"], ["A revisar", b.yellow, "y"], ["Rojas", b.red, "r"], ["Importe total", eur(b.total), ""],
+  ].map(([l, v, c]) => `<div class="kpi ${c}"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+  $("#batchwarn").innerHTML = b.warnings.length ? `<div class="alert"><b>Controles entre facturas</b><ul>${b.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : "";
+}
+
+function renderInvoice(i, d) {
+  const ringColor = d.status === "Processed" ? COLOR.green : d.status === "Warning" ? COLOR.yellow : COLOR.red;
+  const status = { Processed: "Procesada", Warning: "Requiere revisión", Error: "Error" }[d.status];
+  const checks = Object.entries(d.checks).map(([k, ok]) => `<span class="check ${ok ? "" : "ko"}">${ok ? "✓" : "✗"} ${CHECKS[k] || k}</span>`).join("");
+  const counts = ["green", "yellow", "red"].map((s) => d.lines.filter((l) => l.status === s).length);
+  const rows = d.lines.map((l) => `
+    <tr class="${l.status === "green" ? "ok" : ""}">
+      <td class="num">${l.index}</td>
+      <td class="camp">${esc(l.description)}</td>
+      <td class="num">${eur(l.netCost)}</td>
+      <td>${l.ccCode ? `<div class="cc">${esc(l.ccCode)}</div><div class="ccname">${esc(costCenters[l.ccCode] || "")}</div>` : "—"}<div class="ccname">${esc(l.ccCountry)}${l.ccSegment && l.ccSegment !== "UNKNOWN" ? " · " + esc(l.ccSegment) : ""}</div></td>
+      <td style="white-space:nowrap"><span class="dot d-${l.status}"></span>${LIGHT[l.status]}<div class="bar"><i style="width:${l.score}%;background:${COLOR[l.status]}"></i></div><span class="ccname">${l.score}/100</span></td>
+      <td class="why">${esc(l.rationale)}<small>Reglas: ${esc(l.ruleMethod)} (${l.ruleConfidence}) · Claude: ${l.claudeConfidence}</small></td>
+    </tr>`).join("");
+  const html = `
+    <section class="card" id="inv${i}">
+      <div class="inv-head">
+        <div>
+          <div class="inv-title">Factura ${esc(d.invoiceNumber)} <span class="badge b-${d.status}">${status}</span></div>
+          <div class="meta">${esc(d.fileName)} · ${esc(d.invoiceDate)} · ${esc(d.companyName)} (CIF ${esc(d.companyVat)}) · Emisor: ${esc(d.issuer)}</div>
+          <div class="meta">Neto ${eur(d.netAmount)} · Tasa ${eur(d.taxAmount)}${d.taxRate != null ? ` (${d.taxRate}%)` : ""} · <b>Total ${eur(d.totalAmount)}</b></div>
+        </div>
+        <div class="ring" style="background:conic-gradient(${ringColor} ${d.score * 3.6}deg,#edf1f7 0)"><div class="ring" style="width:50px;height:50px;background:#fff;font-size:16px">${d.score}</div></div>
+      </div>
+      <div class="checks">${checks}</div>
+      ${d.warnings.length ? `<div class="alert">${d.warnings.map(esc).join("<br>")}</div>` : ""}
+      <div class="tools">
+        <span class="meta"><span class="dot d-green"></span>${counts[0]} verdes · <span class="dot d-yellow"></span>${counts[1]} a revisar · <span class="dot d-red"></span>${counts[2]} rojas</span>
+        <label><input type="checkbox" onchange="this.closest('section').querySelectorAll('tr.ok').forEach(r=>r.classList.toggle('hidden',this.checked))"> Ver solo lo que requiere revisión</label>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Concepto / campaña</th><th style="text-align:right">Coste neto</th><th>Centro de coste</th><th>Semáforo</th><th>Motivo para Finanzas</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </section>`;
+  const old = document.getElementById("inv" + i);
+  if (old) old.outerHTML = html;
+  else {
+    const holder = document.createElement("div"); holder.innerHTML = html;
+    const after = [...document.querySelectorAll("#invoices > section")].find((s) => +s.id.slice(3) > i);
+    $("#invoices").insertBefore(holder.firstElementChild, after || null);
+  }
+}
+refresh();
+</script>
+</body>
+</html>
