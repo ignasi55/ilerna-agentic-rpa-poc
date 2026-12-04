@@ -1,0 +1,18 @@
+# Secretos
+.env
+.env.*
+!.env.example
+_privado/
+# Claves de cuentas de servicio de Google, por si caen fuera de _privado/
+*service-account*.json
+*-sa-key*.json
+credentials*.json
+token*.json
+
+# Dependencias, builds y basura
+node_modules/
+__pycache__/
+.venv/
+dist/
+*.log
+.DS_Store
