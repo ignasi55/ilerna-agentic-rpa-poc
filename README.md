@@ -71,7 +71,7 @@ cp .env.example .env              # y rellenar ANTHROPIC_API_KEY, CODA_API_TOKEN
 python setup_drive.py             # 1.ª vez abre el navegador para autorizar; crea carpetas y sube facturas
 python run_agent.py --dry-run     # todo menos escribir: útil para revisar antes
 python run_agent.py               # ejecución real
-python run_agent.py --watch 60    # modo vigilante: procesa en cuanto llegan PDFs a Inbox
+python run_agent.py --watch 60    # modo vigilante: revisa Inbox cada 60 s (ver "Suposiciones y limitaciones")
 python setup_drive.py --reset     # devolver las facturas a Inbox para repetir la demo
 ```
 
@@ -207,6 +207,17 @@ equivalencias, basta con añadirlo en la hoja: la siguiente ejecución lo aplica
 - **"Facturas nuevas"** = PDFs presentes en Inbox; como se mueven al procesarlas, Inbox
   actúa de cola. `--watch` usa sondeo (polling); en producción encajaría un *push
   notification* de Drive o un disparador programado (cron, n8n o Cloud Scheduler).
+- **Permiso `drive.file` y facturas subidas a mano.** Con este permiso mínimo el agente solo
+  ve los archivos que él mismo ha creado (las facturas que sube `setup_drive.py`). Un PDF que
+  una persona arrastre a Inbox desde la web **no lo ve**. Para vigilar una bandeja real hace
+  falta el permiso `drive` completo; lo recomendable entonces es una cuenta de Google
+  dedicada al robot, que solo contenga sus carpetas, para que ese permiso amplio no alcance
+  a nada más. Es un cambio de una línea (`SCOPES` en `agent/google_services.py`) y volver a
+  autorizar.
+- **Ejecución:** la PoC se lanza a mano o con `--watch` mientras el equipo está encendido. Para
+  que corra sola bastaría un disparador programado (por ejemplo, un *workflow* de GitHub
+  Actions cada 15 minutos con los secretos en GitHub). En ese caso la app OAuth debe pasar de
+  "Prueba" a "Producción", porque en modo prueba Google caduca el acceso cada 7 días.
 - **Solo Google Ads.** Un PDF que no es de Google Ads se deja en Inbox con una advertencia en
   el Job Log. Si el emisor no es Google Ireland Limited, la factura se procesa pero pasa a
   supervisión, como pide el manual.
