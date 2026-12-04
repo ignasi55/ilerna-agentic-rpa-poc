@@ -45,7 +45,8 @@ class Coda:
 
     def _req(self, method: str, path: str, **kw) -> dict:
         for attempt in range(5):
-            r = self.s.request(method, f"{API}/docs/{self.doc}{path}", timeout=60, **kw)
+            url = f"{API}{path[1:]}" if path.startswith("~/") else f"{API}/docs/{self.doc}{path}"
+            r = self.s.request(method, url, timeout=60, **kw)
             if r.status_code == 429:
                 time.sleep(2 * (attempt + 1))
                 continue
@@ -58,7 +59,7 @@ class Coda:
         """Las escrituras de Coda son asíncronas: espera a que se apliquen."""
         t0 = time.time()
         while time.time() - t0 < timeout:
-            if self._req("GET", f"/mutationStatus/{request_id}").get("completed"):
+            if self._req("GET", f"~/mutationStatus/{request_id}").get("completed"):
                 return
             time.sleep(1.5)
         log.warning("Coda: la mutación %s sigue pendiente tras %ss", request_id, timeout)

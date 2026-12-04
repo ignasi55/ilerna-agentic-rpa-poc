@@ -197,8 +197,9 @@ class ClaudeClassifier:
             max_tokens=16000,
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
-            cache_control={"type": "ephemeral"},
-            system=self.system,
+            # Breakpoint explícito al final del system (la KB, idéntica en todas las facturas):
+            # la 2.ª factura en adelante lee la KB de caché en vez de pagarla entera.
+            system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
             output_config={"effort": "high", "format": {"type": "json_schema", "schema": self.schema}},
             messages=[{
                 "role": "user",
@@ -212,9 +213,10 @@ class ClaudeClassifier:
             raise RuntimeError(f"Respuesta truncada para la factura {inv.invoice_number}")
         text = next(b.text for b in response.content if b.type == "text")
         data = json.loads(text)
-        log.info("Claude %s: %s tokens in / %s out (cache read %s) req=%s", inv.invoice_number,
-                 response.usage.input_tokens, response.usage.output_tokens,
-                 getattr(response.usage, "cache_read_input_tokens", 0), response._request_id)
+        u = response.usage
+        log.info("Claude %s: in %s (caché escrita %s, leída %s) / out %s · req=%s", inv.invoice_number,
+                 u.input_tokens, getattr(u, "cache_creation_input_tokens", 0),
+                 getattr(u, "cache_read_input_tokens", 0), u.output_tokens, response._request_id)
         by_index = {d["line_index"]: d for d in data["lines"]}
         out = []
         for line in inv.lines:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -190,6 +191,7 @@ def run(s: Settings, opts: RunOptions, google=None) -> RunResult:
     out_dir.mkdir(exist_ok=True)
     res.report_path = out_dir / f"{job_id}-informe.pdf"
     res.report_path.write_bytes(pdf)
+    _write_audit(out_dir / f"{job_id}-auditoria.json", job, res)
 
     if not opts.dry_run:
         if not opts.local_inbox:
@@ -198,12 +200,36 @@ def run(s: Settings, opts: RunOptions, google=None) -> RunResult:
                 google.send_email(s.notify_to, _subject(job, res), _email_html(job, res, coda_link),
                                   (res.report_path.name, pdf), s.notify_from)
                 log.info("Correo enviado a %s", s.notify_to)
+        review = counts[YELLOW] + counts[RED]
+        summary = [f"{review} líneas requieren revisión humana (Review Required en Invoice Detail; "
+                   f"motivos en el informe PDF)"] if review else []
         coda.upsert_job({**{k: job[k] for k in ("job_id", "end", "status", "green", "yellow", "red")},
                          "invoices": len(done), "report_url": res.report_url,
-                         "errors": "\n".join(res.warnings) or "Sin incidencias"})
+                         "errors": "\n".join(summary + res.warnings) or "Sin incidencias"})
     log.info("=== %s · %s · %s facturas · V/A/R %s/%s/%s ===", job_id, res.status, len(done),
              counts[GREEN], counts[YELLOW], counts[RED])
     return res
+
+
+def _write_audit(path: Path, job: dict, res: RunResult) -> None:
+    """Rastro completo de cada decisión (reglas, Claude, score) para auditoría."""
+    data = {"job": job, "warnings": res.warnings, "invoices": [{
+        "file": si.invoice.file_name, "invoice_number": si.invoice.invoice_number, "score": si.score,
+        "status": si.status, "extraction_score": si.invoice.extraction_score, "checks": si.invoice.checks,
+        "extraction_method": si.invoice.extraction_method, "claude_notes": si.notes,
+        "lines": [{
+            "index": sl.line.index, "description": sl.line.description, "net_cost": sl.line.net_cost,
+            "rule": {"type": sl.rule.line_type, "method": sl.rule.match_method, "candidates": sl.rule.candidates,
+                     "confidence": sl.rule.confidence, "notes": sl.rule.notes},
+            "decision": {"source": sl.decision.source, "type": sl.decision.line_type, "cc_code": sl.decision.cc_code,
+                         "cc_country": sl.decision.cc_country, "cc_segment": sl.decision.cc_segment,
+                         "confidence": sl.decision.confidence, "needs_review": sl.decision.needs_review,
+                         "rationale": sl.decision.rationale},
+            "rag_confidence": sl.rag_confidence, "score": sl.score, "status": sl.status,
+            "review_required": sl.review_required, "reasons": sl.reasons,
+        } for sl in si.lines],
+    } for si in res.invoices]}
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def _subject(job: dict, res: RunResult) -> str:
