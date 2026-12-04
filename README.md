@@ -75,6 +75,9 @@ python run_agent.py --watch 60    # modo vigilante: procesa en cuanto llegan PDF
 python setup_drive.py --reset     # devolver las facturas a Inbox para repetir la demo
 ```
 
+En Windows también se puede hacer con doble clic: `1-preparar-demo.bat` devuelve las facturas
+a Inbox y `2-ejecutar-agente.bat` lanza el agente.
+
 Cada ejecución deja el informe y el JSON de auditoría en `out/` y el log en `logs/agent.log`.
 
 ## Decisiones de diseño
@@ -169,6 +172,21 @@ Estado de la factura: `Processed` si todo es verde y todas las comprobaciones pa
 `Warning` si hay líneas a revisar o falla una comprobación no crítica, como el emisor (el
 manual manda a supervisión); `Error` si no cuadra la suma de líneas o no hay número de
 factura. En ese caso la factura no se mueve y queda en Inbox.
+
+**Controles de integridad (lo que no se ve mirando una línea sola)**
+
+- La suma de las líneas es igual al neto, neto + tasa es igual al total, y la tasa es
+  exactamente el porcentaje que declara la propia factura (el 3 %).
+- El emisor es Google Ireland Limited; si no lo es, la factura pasa a supervisión, como dice
+  el manual.
+- **Duplicados entre facturas.** Un ajuste, abono o servicio con el mismo concepto e importe
+  en otra factura, del mismo lote o ya registrada en Coda, va a revisión como posible
+  duplicado. En el lote del piloto, el *«Abono por servicios publicitarios externos -
+  Periodo Abril» de −450 €* aparece en la 5510649503 y en la 5510649504: se descontaría dos
+  veces. Las campañas no se vigilan así, porque repetirse entre facturas es normal.
+- **Líneas idénticas dentro de la misma factura** (mismo concepto e importe): se avisa.
+- **Facturas ya procesadas en otro batch:** se reprocesan con upsert y queda el aviso en el
+  Job Log.
 
 **Cómo se hace la revisión humana.** En Coda, el revisor filtra *Invoice Detail* por
 `Review Required`. Cada línea trae el CC propuesto y, en el informe PDF y el JSON de

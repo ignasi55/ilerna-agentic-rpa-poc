@@ -93,6 +93,44 @@ class Coda:
         return {r["values"]["CC_CODE"].strip(): str(r["values"].get("CC_NAME", "")).strip()
                 for r in res.get("items", []) if str(r["values"].get("CC_CODE", "")).strip()}
 
+    def _all_rows(self, table: str) -> list[dict]:
+        out, token = [], None
+        while True:
+            params = {"limit": 500, "valueFormat": "rich"}
+            if token:
+                params["pageToken"] = token
+            res = self._req("GET", f"/tables/{table}/rows", params=params)
+            out += res.get("items", [])
+            token = res.get("nextPageToken")
+            if not token:
+                return out
+
+    @staticmethod
+    def _plain(v) -> str:
+        if isinstance(v, dict):
+            return str(v.get("name") or v.get("amount") or "")
+        if isinstance(v, list):
+            return ", ".join(Coda._plain(x) for x in v)
+        return str(v or "").strip("`")
+
+    def invoice_history(self) -> dict[str, str]:
+        """Invoice ID -> Job Log ID de las facturas que ya están en Coda."""
+        return {self._plain(r["values"].get(INV["invoice_id"])): self._plain(r["values"].get(INV["job"]))
+                for r in self._all_rows(self.t_inv)}
+
+    def detail_history(self) -> list[tuple[str, str, float]]:
+        """(Invoice ID, concepto, coste) de todas las líneas ya registradas."""
+        out = []
+        for r in self._all_rows(self.t_det):
+            v = r["values"]
+            cost = v.get(DET["cost"])
+            amount = cost.get("amount") if isinstance(cost, dict) else cost
+            try:
+                out.append((self._plain(v.get(DET["invoice_id"])), self._plain(v.get(DET["campaign"])), float(amount)))
+            except (TypeError, ValueError):
+                continue
+        return out
+
     def job_row_link(self, job_id: str) -> str:
         res = self._req("GET", f"/tables/{self.t_job}/rows", params={"query": f'{JOB["job_id"]}:"{job_id}"'})
         items = res.get("items", [])

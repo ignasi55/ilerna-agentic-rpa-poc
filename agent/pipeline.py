@@ -139,6 +139,9 @@ def run(s: Settings, opts: RunOptions, google=None) -> RunResult:
         log.info("%s %s · score %s · %s · V/A/R %s/%s/%s", f["name"], inv.invoice_number, si.score, si.status,
                  si.count(GREEN), si.count(YELLOW), si.count(RED))
 
+    # 2b. Controles entre facturas: duplicados dentro del lote y contra el histórico de Coda
+    _cross_invoice_checks(res, coda)
+
     # 3. Coda: cabeceras y detalle
     now = datetime.now(TZ)
     done = [si for si in res.invoices if si.status != "Error"]
@@ -209,6 +212,57 @@ def run(s: Settings, opts: RunOptions, google=None) -> RunResult:
     log.info("=== %s · %s · %s facturas · V/A/R %s/%s/%s ===", job_id, res.status, len(done),
              counts[GREEN], counts[YELLOW], counts[RED])
     return res
+
+
+def _cross_invoice_checks(res: RunResult, coda: Coda) -> None:
+    """Lo que no se ve mirando una factura sola:
+    - una factura que ya se procesó en otro batch (se reprocesa, pero se avisa);
+    - un ajuste/abono/servicio con el mismo concepto e importe en otra factura (posible
+      abono o cargo duplicado): la línea va a revisión aunque su clasificación sea buena.
+    Las campañas pueden repetirse legítimamente entre facturas, así que solo se vigilan los
+    conceptos que no son campaña."""
+    try:
+        history = coda.invoice_history()
+        past_lines = coda.detail_history()
+    except Exception as e:
+        res.warnings.append(f"No se pudo leer el histórico de Coda para detectar duplicados: {e}")
+        history, past_lines = {}, []
+
+    batch_ids = {si.invoice.invoice_number for si in res.invoices}
+    for si in res.invoices:
+        prev_job = history.get(si.invoice.invoice_number)
+        if prev_job:
+            res.warnings.append(f"{si.invoice.invoice_number}: ya estaba registrada en Coda ({prev_job}); "
+                                "se reprocesa y se actualizan sus filas")
+
+    seen: dict[tuple[str, float], set[str]] = {}
+    for inv_id, concept, cost in past_lines:
+        if inv_id not in batch_ids:
+            seen.setdefault((concept, round(cost, 2)), set()).add(inv_id)
+    for si in res.invoices:
+        for sl in si.lines:
+            if sl.rule.line_type == "campaign":
+                continue
+            seen.setdefault((sl.line.description, round(sl.line.net_cost, 2)), set()).add(si.invoice.invoice_number)
+
+    for si in res.invoices:
+        for sl in si.lines:
+            if sl.rule.line_type == "campaign":
+                continue
+            others = sorted(seen.get((sl.line.description, round(sl.line.net_cost, 2)), set())
+                            - {si.invoice.invoice_number})
+            if not others:
+                continue
+            msg = (f"Posible duplicado: el mismo concepto e importe ({sl.line.net_cost:.2f} €) aparece también "
+                   f"en {', '.join(others)}")
+            sl.reasons.append(msg)
+            sl.decision.rationale = f"{msg}. {sl.decision.rationale}"
+            sl.review_required = True
+            if sl.status == GREEN:
+                sl.status = YELLOW
+            res.warnings.append(f"{si.invoice.invoice_number} línea {sl.line.index}: {msg}")
+        if si.status == "Processed" and any(l.status != GREEN for l in si.lines):
+            si.status = "Warning"
 
 
 def _write_audit(path: Path, job: dict, res: RunResult) -> None:

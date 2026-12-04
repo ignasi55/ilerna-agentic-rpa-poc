@@ -57,6 +57,7 @@ class Invoice:
     company_vat: str = ""
     net_amount: float | None = None
     tax_amount: float | None = None
+    tax_rate: float | None = None  # % declarado en la factura, p. ej. 3.0
     total_amount: float | None = None
     currency: str = ""
     lines: list[InvoiceLine] = field(default_factory=list)
@@ -132,8 +133,10 @@ def parse_invoice(file_name: str, pdf_bytes: bytes) -> Invoice:
 
     m = re.search(rf"Importe neto[^\n]*?\s({AMOUNT})\s*([A-Z]{{3}})", text, re.I)
     inv.net_amount = parse_amount(m.group(1)) if m else None
-    m2 = re.search(rf"(?:Coste de operaciones normativas|IVA|Impuestos?)[^\n]*?\s({AMOUNT})\s*([A-Z]{{3}})", text, re.I)
-    inv.tax_amount = parse_amount(m2.group(1)) if m2 else 0.0
+    m2 = re.search(rf"(?:Coste de operaciones normativas|IVA|Impuestos?)([^\n]*?)\s({AMOUNT})\s*([A-Z]{{3}})", text, re.I)
+    inv.tax_amount = parse_amount(m2.group(2)) if m2 else 0.0
+    rate = re.search(r"\((\d+(?:[.,]\d+)?)\s*%\)", m2.group(1)) if m2 else None
+    inv.tax_rate = float(rate.group(1).replace(",", ".")) if rate else None
     m3 = re.search(rf"TOTAL FACTURADO\s*({AMOUNT})\s*([A-Z]{{3}})", text, re.I)
     inv.total_amount = parse_amount(m3.group(1)) if m3 else None
     inv.currency = (m3 or m).group(2) if (m3 or m) else ""
@@ -185,5 +188,17 @@ def run_checks(inv: Invoice) -> None:
         c["net_plus_tax_equals_total"] = abs(inv.net_amount + (inv.tax_amount or 0) - inv.total_amount) < 0.02
         if not c["net_plus_tax_equals_total"]:
             inv.warnings.append("Neto + tasas no cuadra con el total facturado")
+    if inv.tax_rate is not None and inv.net_amount is not None and inv.tax_amount is not None:
+        expected = round(inv.net_amount * inv.tax_rate / 100, 2)
+        c["tax_matches_declared_rate"] = abs(expected - inv.tax_amount) < 0.02
+        if not c["tax_matches_declared_rate"]:
+            inv.warnings.append(f"La tasa ({inv.tax_amount:.2f}) no es el {inv.tax_rate:g}% del neto ({expected:.2f})")
+    seen: dict[tuple[str, float], int] = {}
+    for l in inv.lines:
+        key = (l.description, l.net_cost)
+        if key in seen:
+            inv.warnings.append(f"Línea {l.index} idéntica a la línea {seen[key]} (mismo concepto e importe): "
+                                "posible duplicado")
+        seen.setdefault(key, l.index)
     c["has_lines"] = bool(inv.lines)
     c["currency_consistent"] = all(l.currency == inv.currency for l in inv.lines) if inv.lines else False
