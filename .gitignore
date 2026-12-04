@@ -20,3 +20,7 @@ dist/
 # Salidas locales del agente
 out/
 logs/
+
+# Archivos internos del espacio de trabajo (no se publican)
+CLAUDE.md
+.mcp.json
