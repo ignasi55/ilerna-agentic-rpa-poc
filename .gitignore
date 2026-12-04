@@ -24,3 +24,6 @@ logs/
 # Archivos internos del espacio de trabajo (no se publican)
 CLAUDE.md
 .mcp.json
+
+# Notas de entrega (contienen correos de terceros)
+ENTREGA.md
