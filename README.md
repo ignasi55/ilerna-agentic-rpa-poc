@@ -40,7 +40,7 @@ npm run deploy
 
 ## Resultado de la ejecución de demostración
 
-`JOB-20261204-213321` · 5 facturas · 55 líneas · **16 verdes · 38 amarillas · 1 roja** ·
+`JOB-20261204-215503` · 5 facturas · 55 líneas · **16 verdes · 39 amarillas · 0 rojas** ·
 estado del Job Log `Revision Needed`.
 
 - Las 5 facturas cuadran al céntimo: suma de líneas = neto, neto + tasa (3 %) = total,
@@ -54,7 +54,12 @@ estado del Job Log `Revision Needed`.
     concreto, `Ciclo` con código `Marca`);
   - **conceptos que no son campaña** (ajustes, abonos, consultoría, soporte): se propone
     CC Genérico, siempre con revisión.
-- Una línea roja: un abono de −450 € cuya confianza quedó por debajo del umbral.
+- **Abono duplicado:** el *«Abono por servicios publicitarios externos - Periodo Abril»* de
+  −450 € aparece en la 5510649503 y en la 5510649504; el agente lo marca en las dos y lo deja
+  en el Job Log.
+- Ninguna línea roja: todas tienen un Centro de Coste propuesto. La nota exacta varía un poco
+  entre ejecuciones (es la confianza de un modelo), y una línea dudosa puede caer en rojo en
+  otra pasada.
 
 ## Estructura
 
