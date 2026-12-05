@@ -20,7 +20,8 @@
   .logo-mark { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg,#4f7cff,#1f4fd8); display: grid; place-items: center; font-size: 15px; }
   header a { color: #c9d6ff; text-decoration: none; font-size: 14px; }
   header a:hover { color: #fff; }
-  .hero { padding: 40px 0 8px; }
+  .hero { padding: 32px 0 0; }
+  h2 + .chips, h2 + .drop { margin-top: 12px; }
   h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -.3px; }
   .lead { color: var(--muted); max-width: 760px; margin: 0; }
   .flow { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
@@ -120,22 +121,13 @@
 
 <main class="wrap">
   <section class="hero">
-    <h1>De la factura de Google Ads al Centro de Coste, con revisión humana donde hace falta</h1>
-    <p class="lead">Sube una o varias facturas en PDF. El agente las lee, comprueba que los importes cuadran,
-      razona cada campaña con el Manual de Directrices de Finanzas y asigna su Centro de Coste con una nota de
-      calidad. Lo que no es seguro queda marcado para revisión, con el motivo.</p>
-    <div class="flow">
-      <span><b>1</b> Extraer del PDF</span><span><b>2</b> Reglas del Campaign Framework</span>
-      <span><b>3</b> Claude + Knowledge Base</span><span><b>4</b> Score y semáforo</span>
-      <span><b>5</b> Controles entre facturas</span>
-    </div>
+    <h1>Facturas de Google Ads → Centros de Coste</h1>
   </section>
 
   <section class="card" id="upload">
     <div class="grid2">
       <div>
         <h2>Tus facturas</h2>
-        <p class="sub">PDF de Google Ads, hasta 10 a la vez.</p>
         <label class="drop" id="drop">
           <input type="file" id="file" accept="application/pdf" multiple hidden>
           <strong>Arrastra aquí tus facturas</strong>
@@ -145,9 +137,7 @@
       </div>
       <div>
         <h2>Facturas del piloto</h2>
-        <p class="sub">Las 5 facturas dummy de la prueba. Marca las que quieras analizar.</p>
         <div class="chips" id="samples"></div>
-        <p class="kb" id="kbinfo" style="margin-top:16px">La Knowledge Base (manual, equivalencias y maestro de Centros de Coste) se lee en vivo de los documentos de Finanzas en cada análisis.</p>
       </div>
     </div>
     <div class="actions">
